@@ -30,10 +30,12 @@ class SketchOperations:
     def create_sketch(self, plane: str = "Front") -> Dict:
         """
         Create a new sketch on specified plane
-        
+
         Args:
-            plane: Plane name - "Front", "Top", or "Right"
-        
+            plane: Plane name - "Front", "Top", "Right" for standard planes,
+                   or the exact name of a reference plane (e.g., "基准面1").
+                   Standard names are auto-translated for non-English SW.
+
         Returns:
             Result dictionary
         """
@@ -41,28 +43,55 @@ class SketchOperations:
             doc, err = self.get_active_doc()
             if err:
                 return err
-            
-            # Get plane name
+
+            # Get plane name: try SwPlanes first, fall back to raw name
             plane_name = SwPlanes.get(plane)
-            
+            if plane_name == SwPlanes.FRONT and plane.lower() not in ("front",):
+                # Not a standard plane name — use the provided name directly
+                # (could be a reference plane like "基准面1")
+                plane_name = plane
+
             # Create empty variant for callout parameter
             empty_callout = win32com.client.VARIANT(pythoncom.VT_DISPATCH, None)
-            
+
             # Select plane
             result = doc.Extension.SelectByID2(
                 plane_name, "PLANE", 0, 0, 0, False, 0, empty_callout, 0
             )
-            
+
+            if not result:
+                # Try alternative: if standard plane failed, try the other language
+                alt_name = None
+                if plane_name == SwPlanes.FRONT_EN:
+                    alt_name = SwPlanes.FRONT_CN
+                elif plane_name == SwPlanes.FRONT_CN:
+                    alt_name = SwPlanes.FRONT_EN
+                elif plane_name == SwPlanes.TOP_EN:
+                    alt_name = SwPlanes.TOP_CN
+                elif plane_name == SwPlanes.TOP_CN:
+                    alt_name = SwPlanes.TOP_EN
+                elif plane_name == SwPlanes.RIGHT_EN:
+                    alt_name = SwPlanes.RIGHT_CN
+                elif plane_name == SwPlanes.RIGHT_CN:
+                    alt_name = SwPlanes.RIGHT_EN
+
+                if alt_name:
+                    result = doc.Extension.SelectByID2(
+                        alt_name, "PLANE", 0, 0, 0, False, 0, empty_callout, 0
+                    )
+                    if result:
+                        plane_name = alt_name
+
             if not result:
                 return self._result(False, f"Could not select {plane_name}",
                                   SwErrors.swSelectionError)
-            
+
             # Insert sketch
             doc.InsertSketch2(True)
-            
+
             return self._result(True, f"Sketch created on {plane_name}",
                               SwErrors.swSuccess, {"plane": plane_name})
-            
+
         except Exception as e:
             logger.error(f"Create sketch error: {e}\n{traceback.format_exc()}")
             return self._result(False, f"Error: {e}", SwErrors.swSketchError)

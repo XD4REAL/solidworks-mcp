@@ -1,11 +1,37 @@
-﻿__pycache__/
+# Python
+__pycache__/
 *.pyc
 *.pyo
-*.log
-*.rar
-config.local.json
-solidworks_mcp.log
-.env
 dist/
 build/
 *.egg-info/
+
+# Logs
+*.log
+
+# Sensitive files
+.env
+config.local.json
+
+# Archives
+*.rar
+*.zip
+
+# Backup directories
+solidworks_mcp/backup_*/
+
+# Project-specific files (BWB aircraft project, not MCP server)
+airfoils/
+screenshots/
+scripts/ask_mimo.py
+scripts/bwb_*.py
+scripts/check_sketches.py
+scripts/cleanup_and_guides.py
+scripts/convert_to_sketches.py
+scripts/import_guides.py
+scripts/loft_final.py
+scripts/try_loft_command.py
+
+# IDE
+.vscode/
+.idea/

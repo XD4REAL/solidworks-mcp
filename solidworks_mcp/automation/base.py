@@ -239,7 +239,7 @@ class SolidWorksAutomation:
     def get_active_doc(self) -> Tuple[Any, Optional[Dict]]:
         """
         Get active document with auto-connect
-        
+
         Returns:
             Tuple of (document, error_result)
             - If successful: (document, None)
@@ -249,13 +249,16 @@ class SolidWorksAutomation:
             result = self.connect()
             if not result["success"]:
                 return None, result
-        
+
         doc = self._sw_app.ActiveDoc
         if doc is None:
             return None, self._result(False,
                 "No document open. Use create_new_part first.",
                 SwErrors.swNoActiveDocument)
-        
+
+        # Auto-detect plane name language on first call
+        SwPlanes.detect_from_doc(doc)
+
         return doc, None
     
     def _get_doc_title(self, doc) -> str:

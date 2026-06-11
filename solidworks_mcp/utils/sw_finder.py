@@ -51,8 +51,13 @@ class SolidWorksFinder:
         "data/templates",
         "lang/english/Tutorial",
         "lang/english/templates",
+        "lang/chinese-simplified/templates",
+        "lang/chinese-simplified/Tutorial",
+        "lang/japanese/templates",
+        "lang/german/templates",
+        "lang/french/templates",
     ]
-    
+
     # ProgramData template paths
     PROGRAMDATA_TEMPLATE_PATHS = [
         r"C:\ProgramData\SolidWorks\SOLIDWORKS 2025\templates",
@@ -60,6 +65,12 @@ class SolidWorksFinder:
         r"C:\ProgramData\SolidWorks\SOLIDWORKS 2023\templates",
         r"C:\ProgramData\SolidWorks\SOLIDWORKS 2022\templates",
         r"C:\ProgramData\SolidWorks\SOLIDWORKS\templates",
+        # Also try the correct-cased version used by some installs
+        r"C:\ProgramData\SOLIDWORKS\SOLIDWORKS 2025\templates",
+        r"C:\ProgramData\SOLIDWORKS\SOLIDWORKS 2024\templates",
+        r"C:\ProgramData\SOLIDWORKS\SOLIDWORKS 2023\templates",
+        r"C:\ProgramData\SOLIDWORKS\SOLIDWORKS 2022\templates",
+        r"C:\ProgramData\SOLIDWORKS\SOLIDWORKS\templates",
     ]
     
     @classmethod
@@ -185,25 +196,41 @@ class SolidWorksFinder:
     def find_template(cls, template_type: str = "part", sw_exe_path: str = None) -> Optional[str]:
         """
         Find SolidWorks template file
-        
+
         Args:
             template_type: "part", "assembly", or "drawing"
             sw_exe_path: SolidWorks exe path (auto-detect if None)
-        
+
         Returns:
             Path to template file or None
         """
+        # Template file names in multiple languages
         template_files = {
-            "part": "Part.prtdot",
-            "assembly": "Assembly.asmdot",
-            "drawing": "Drawing.drwdot",
+            "part": [
+                "Part.prtdot",          # English
+                "零件.prtdot",           # Chinese (Simplified)
+                "gb_part.prtdot",       # Chinese GB standard
+                "part.prtdot",          # Lowercase fallback
+            ],
+            "assembly": [
+                "Assembly.asmdot",      # English
+                "装配体.asmdot",         # Chinese (Simplified)
+                "gb_assembly.asmdot",   # Chinese GB standard
+                "assembly.asmdot",      # Lowercase fallback
+            ],
+            "drawing": [
+                "Drawing.drwdot",       # English
+                "工程图.drwdot",         # Chinese (Simplified)
+                "gb_drawing.drwdot",    # Chinese GB standard
+                "drawing.drwdot",       # Lowercase fallback
+            ],
         }
-        
-        template_name = template_files.get(template_type.lower())
-        if not template_name:
+
+        templates_list = template_files.get(template_type.lower())
+        if not templates_list:
             logger.error(f"Unknown template type: {template_type}")
             return None
-        
+
         # Get SolidWorks directory
         if sw_exe_path:
             sw_dir = os.path.dirname(sw_exe_path)
@@ -213,22 +240,41 @@ class SolidWorksFinder:
                 sw_dir = os.path.dirname(sw_exe)
             else:
                 sw_dir = None
-        
+
         # Search relative to SolidWorks install
         if sw_dir:
             for subdir in cls.TEMPLATE_SUBDIRS:
-                template_path = os.path.join(sw_dir, subdir, template_name)
-                if os.path.exists(template_path):
-                    logger.info(f"Found {template_type} template: {template_path}")
-                    return template_path
-        
+                for template_name in templates_list:
+                    template_path = os.path.join(sw_dir, subdir, template_name)
+                    if os.path.exists(template_path):
+                        logger.info(f"Found {template_type} template: {template_path}")
+                        return template_path
+
         # Search ProgramData
         for pdata_path in cls.PROGRAMDATA_TEMPLATE_PATHS:
-            template_path = os.path.join(pdata_path, template_name)
-            if os.path.exists(template_path):
-                logger.info(f"Found {template_type} template in ProgramData: {template_path}")
-                return template_path
-        
+            if os.path.isdir(pdata_path):
+                for template_name in templates_list:
+                    template_path = os.path.join(pdata_path, template_name)
+                    if os.path.exists(template_path):
+                        logger.info(f"Found {template_type} template in ProgramData: {template_path}")
+                        return template_path
+
+                # Wildcard fallback: search for any .prtdot/.asmdot/.drwdot
+                template_ext = {
+                    "part": ".prtdot",
+                    "assembly": ".asmdot",
+                    "drawing": ".drwdot",
+                }.get(template_type.lower(), ".prtdot")
+
+                try:
+                    for f in os.listdir(pdata_path):
+                        if f.lower().endswith(template_ext):
+                            template_path = os.path.join(pdata_path, f)
+                            logger.info(f"Found {template_type} template by wildcard: {template_path}")
+                            return template_path
+                except (PermissionError, OSError):
+                    continue
+
         logger.warning(f"Template not found: {template_type}")
         return None
     
